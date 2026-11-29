@@ -1,25 +1,31 @@
 import sys
 
+# To get the file_id from parameter passed from the task, we can use sys.argv to get the command line arguments. 
+# The first argument (sys.argv[0]) is the script name, so we use sys.argv[1] to get the file_id.
 file_id = sys.argv[1]
 
-print("Job Start. Checking files..")
-print("Files available, checking at file_registry table...")
-
 registry = spark.sql(f"""
-SELECT file_name
-FROM dev.control.file_registry
-WHERE file_id = '{file_id}'
-  AND active_flag = 'Y'
+    SELECT file_name, file_extension
+    FROM dev.control.file_registry
+    WHERE file_id = '{file_id}'
+    AND active_flag = 'Y'
 """)
 
-if registry.count() > 0:
+row = registry.first()
 
-    file_name = registry.first()["file_name"]
+if row:
+
+    file_name = row["file_name"]
+    file_extension = row["file_extension"]
+
+    dbutils.jobs.taskValues.set("file_id", file_id)
+    dbutils.jobs.taskValues.set("file_name", file_name)
+    dbutils.jobs.taskValues.set("file_extension", file_extension)
 
     print("Files registered. Proceed to load...")
+    print(f"File ID : {file_id}")
     print(f"File Name : {file_name}")
+    print(f"File Extension : {file_extension}")
 
 else:
-
-    print("Files not registered.")
     raise Exception(f"file_id {file_id} not registered.")

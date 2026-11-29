@@ -1,40 +1,37 @@
-from pyspark.sql.functions import (
-    current_timestamp,
-    current_date,
-    lit
-)
+import sys
+
+file_id = sys.argv[1]
+file_name = sys.argv[2]
+file_extension = sys.argv[3]
+
+print(f"Job Start. Loading {file_name} to Bronze..")
 
 # ============================================================
-# Parameters
+# Check if file_id is registered in table_registry table
 # ============================================================
-dbutils.widgets.text("file_id", "")
-file_id = dbutils.widgets.get("file_id")
 
-print("Starting Raw -> Bronze process...")
+registry = spark.sql(f"""
+    SELECT file_id, catalog_name, schema_name, table_name
+    from dev.control.table_registry
+    WHERE file_id = '{file_id}'
+""")
 
-# ============================================================
-# Get File Metadata
-# ============================================================
-file_config = spark.sql(f"""
-SELECT
-    file_name
-FROM dev.control.file_registry
-WHERE file_id = {file_id}
-  AND active_flg = 'Y'
-""").first()
-
-if not file_config:
+row = registry.first()
+if not row:
     raise Exception(
-        f"Active configuration not found for file_id = {file_id}"
-    )
+        f"No table mapping found for file_id {file_id} at table_registry. Please register the file_id in table_registry before proceeding or kindly check at table_registry if the file_id {file_id} is registered correctly."
+    )    
 
-file_name = file_config["file_name"]
 
+print(f"file_id {file_id} is registered at table_registry. Proceed to load...")
 # ============================================================
 # Build Dynamic Paths
-# ============================================================
-source_file = f"/Volumes/dev/landingfiles/srcfiles/{file_name}.csv"
-target_table = f"dev.bronze.{file_name}"
+# ============================================================       
+target_table = (
+    f"{row['catalog_name']}."
+    f"{row['schema_name']}."
+    f"{row['table_name']}")    
+source_file = f"/Volumes/dev/landingfiles/srcfiles/{file_name}.{file_extension}"
 
 print(f"Source File : {source_file}")
 print(f"Target Table: {target_table}")
@@ -44,20 +41,22 @@ print(f"Target Table: {target_table}")
 # ============================================================
 df_raw = (
     spark.read
-         .format("csv")
-         .option("header", "true")
-         .option("inferSchema", "true")
-         .load(source_file)
+        .format(file_extension)
+        .option("header", "true")
+        .option("inferSchema", "true")
+        .load(source_file)
 )
 
 # ============================================================
 # Write Delta Bronze
 # ============================================================
 (
-    df_bronze.write
-             .format("delta")
-             .mode("append")
-             .saveAsTable(target_table)
+    df_raw.write
+            .format("delta")
+            .mode("append")
+            .saveAsTable(target_table)
 )
+
+
 
 print(f"Successfully loaded to {target_table}")
