@@ -8,7 +8,7 @@ registry = spark.sql(f"""
 SELECT file_name
 FROM dev.control.file_registry
 WHERE file_id = '{file_id}'
-  AND active_flg = 'Y'
+  AND active_flag = 'Y'
 """)
 
 if registry.count() > 0:
