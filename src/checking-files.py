@@ -5,7 +5,7 @@ import sys
 file_id = sys.argv[1]
 
 registry = spark.sql(f"""
-    SELECT file_name, file_extension
+    SELECT file_name, expected_extension
     FROM dev.control.file_registry
     WHERE file_id = '{file_id}'
     AND active_flag = 'Y'
@@ -16,7 +16,7 @@ row = registry.first()
 if row:
 
     file_name = row["file_name"]
-    file_extension = row["file_extension"]
+    file_extension = row["expected_extension"]
 
     dbutils.jobs.taskValues.set("file_id", file_id)
     dbutils.jobs.taskValues.set("file_name", file_name)
