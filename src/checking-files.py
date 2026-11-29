@@ -1,5 +1,6 @@
-dbutils.widgets.text("file_id", "")
-file_id = dbutils.widgets.get("file_id")
+import sys
+
+file_id = sys.argv[1]
 
 print("Job Start. Checking files..")
 print("Files available, checking at file_registry table...")
